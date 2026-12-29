@@ -33,13 +33,38 @@ export function analyzeSource(source, language) {
   }
 }
 
+export function newTaskId(tasks) {
+  const base = globalThis.crypto?.randomUUID?.() || String(Date.now());
+  let id = base;
+  let suffix = 1;
+  while (tasks.some(task => task.id === id)) id = `${base}-${suffix++}`;
+  return id;
+}
+
+function validTaskId(id, seen) {
+  return id.length > 0 && id.length <= 120 && !seen.has(id);
+}
+
+function workspaceData(data) {
+  if (!data || typeof data !== 'object' || typeof data.code !== 'string' || data.code.length > MAX_SOURCE ||
+      typeof data.fileName !== 'string' || data.fileName.length > 120 ||
+      !['javascript','typescript','json','text'].includes(data.language) || !Array.isArray(data.tasks)) return null;
+  const tasks = data.tasks.filter(t => t && typeof t.id === 'string' && typeof t.title === 'string' &&
+    t.title.length <= 160 && typeof t.done === 'boolean').slice(0, 80);
+  return {...data, tasks};
+}
+
 export function readWorkspace(storage, key, fallback) {
   try {
-    const data=JSON.parse(storage.getItem(key));
-    if (!data || typeof data !== 'object' || typeof data.code !== 'string' || data.code.length > MAX_SOURCE ||
-        typeof data.fileName !== 'string' || data.fileName.length > 120 ||
-        !['javascript','typescript','json','text'].includes(data.language) || !Array.isArray(data.tasks)) return fallback;
-    return { ...fallback, ...data, tasks:data.tasks.filter(t=>t && typeof t.id==='string' && typeof t.title==='string' && t.title.length<=160 && typeof t.done==='boolean').slice(0,80) };
+    const data = workspaceData(JSON.parse(storage.getItem(key)));
+    if (!data) return fallback;
+    // Only repair local state. Reserve even the IDs of tasks later in the list.
+    const ids = new Set();
+    for (const task of data.tasks) {
+      if (!validTaskId(task.id, ids)) task.id = newTaskId(data.tasks);
+      ids.add(task.id);
+    }
+    return {...fallback, ...data};
   } catch { return fallback; }
 }
 
@@ -48,11 +73,11 @@ export function parseBackup(text) {
   if (typeof text !== 'string' || text.length > 1_000_000) throw Error('Backup exceeds the size limit.');
   let raw;
   try { raw = JSON.parse(text); } catch { throw Error('Choose a valid workspace JSON file.'); }
-  const data = readWorkspace({getItem: () => text}, '', null);
+  const data = workspaceData(raw);
   if (!data || data.tasks.length !== raw.tasks.length) throw Error('Invalid workspace or task data.');
   const ids = new Set();
   const tasks = data.tasks.map(({id, title, done}) => {
-    if (!id || id.length > 120 || ids.has(id) || !title.trim()) throw Error('Invalid or duplicate task.');
+    if (!validTaskId(id, ids) || !title.trim()) throw Error('Invalid or duplicate task.');
     ids.add(id);
     return {id, title, done};
   });

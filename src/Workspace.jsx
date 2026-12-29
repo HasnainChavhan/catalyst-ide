@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { analyzeSource, loadLocal, parseBackup, MAX_SOURCE } from './utils/analyzeSource';
+import { analyzeSource, loadLocal, newTaskId, parseBackup, MAX_SOURCE } from './utils/analyzeSource';
 import './workspace.css';
 const KEY='catalyst-workspace-v1';
 const INITIAL={fileName:'example.js',language:'javascript',code:'// A simple data transformation\nconst orders = [{ total: 125 }, { total: 80 }];\n\nexport function sumOrders(records) {\n  return records.reduce((sum, order) => sum + order.total, 0);\n}\n\nconsole.log(sumOrders(orders));',tasks:[]};
@@ -38,7 +38,7 @@ export default function Workspace(){
  const change=(patch)=>{setWorkspace(v=>({...v,...patch}));setResult(null)};
  useEffect(()=>{try{localStorage.setItem(KEY,JSON.stringify(workspace));setStatus('Saved locally')}catch{setStatus('Storage unavailable; export to preserve changes')}},[workspace]);
  const analyze=()=>{setResult(analyzeSource(code,language));setNotice('')};
- const addTask=e=>{e.preventDefault();if(!task.trim()||tasks.length>=80)return;const id=globalThis.crypto?.randomUUID?.()||String(Date.now());setWorkspace(v=>({...v,tasks:[...v.tasks,{id,title:task.trim().slice(0,160),done:false}]}));setTask('')};
+ const addTask=e=>{e.preventDefault();if(!task.trim()||tasks.length>=80)return;const id=newTaskId(tasks);setWorkspace(v=>({...v,tasks:[...v.tasks,{id,title:task.trim().slice(0,160),done:false}]}));setTask('')};
  const importCode=async e=>{const f=e.target.files?.[0];if(!f)return;try{if(f.size>MAX_SOURCE*3)throw Error('File exceeds size limit.');const value=await f.text();if(value.length>MAX_SOURCE)throw Error('File exceeds character limit.');const suffix=f.name.split('.').pop().toLowerCase();const lang=({js:'javascript',jsx:'javascript',ts:'typescript',tsx:'typescript',json:'json'})[suffix]||'text';change({code:value,fileName:f.name.slice(0,120),language:lang});setNotice('Imported locally.');}catch(err){setNotice(err.message)}finally{input.current.value=''}};
  function keyboard(e){if((e.ctrlKey||e.metaKey)&&e.key==='Enter'){e.preventDefault();analyze()}}
  const name=fileName.trim()||('source.'+ext[language]);
