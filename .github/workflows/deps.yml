@@ -1,4 +1,4 @@
-name: Prepare editor dependency lock
+name: Format workbench source
 on:
   push:
     branches: [feat/repository-workbench]
@@ -6,7 +6,7 @@ on:
 permissions:
   contents: read
 jobs:
-  lock:
+  format:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -15,14 +15,17 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: npm pkg set "overrides.dompurify=$(npm view dompurify version)"
-      - run: npm install --ignore-scripts --save-exact monaco-editor@0.55.1 diff@latest && npm audit --audit-level=high
-      - run: ls node_modules/monaco-editor/esm/vs/editor/ && ls node_modules/monaco-editor/esm/vs/language/json/
-      - if: always()
-        uses: actions/upload-artifact@v4
+      - run: npx --yes prettier@3.6.2 --single-quote --write src/Workspace.jsx src/Monaco.jsx src/Review.jsx src/review.js src/project.js src/vault.js src/workspace.css tests/project.test.js
+      - uses: actions/upload-artifact@v4
         with:
-          name: lock
+          name: source
           path: |
-            package-lock.json
-            package.json
-          retention-days: 2
+            src/Workspace.jsx
+            src/Monaco.jsx
+            src/Review.jsx
+            src/review.js
+            src/project.js
+            src/vault.js
+            src/workspace.css
+            tests/project.test.js
+          retention-days: 1
