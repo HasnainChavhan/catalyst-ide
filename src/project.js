@@ -97,7 +97,7 @@ export function project(value) {
       tasks: input.tasks,
     }),
   );
-  return { version: 2, files, active: input.active, tasks };
+  return {version:2,files,active:input.active,tasks:tasks.map((t,i)=>input.tasks[i].working===true&&!t.done?{...t,working:true}:t)};
 }
 export function addFiles(state, files) {
   assert(files.length, 'No supported files selected.');

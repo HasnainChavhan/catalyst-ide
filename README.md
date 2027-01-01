@@ -6,7 +6,7 @@ A browser workspace for reading a repository, editing related files and reviewin
 
 ## Try a real project
 
-1. Choose **Open GitHub**. Enter `HasnainChavhan/catalyst-ide` and load the tree.
+1. Choose **Import GitHub** from Overview. Enter `HasnainChavhan/catalyst-ide` and load the tree.
 2. Select `src/project.js` and `src/Workspace.jsx`. Choose **Import selected**. Click a filename to switch editors.
 3. Press Ctrl+Enter or Cmd+Enter to parse the active file. Syntax diagnostics are independent of model availability.
 4. Open **Review** and describe a change. For example, ask for clearer import-limit messages. Inspect **Included context** before using it.

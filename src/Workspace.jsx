@@ -1,3 +1,5 @@
+import {Navigation,Overview,Board,Activity,Heading,usePage} from './Pages'
+import './pages.css'
 import React, { useState, useEffect, useRef } from 'react';
 import DOMPurify from 'dompurify';
 import Monaco from './Monaco';
@@ -119,11 +121,13 @@ export default function Workspace() {
   const [status, statusText] = useState('Ready'),
     [notice, say] = useState(''),
     [busy, pending] = useState(false);
-  const [tab, show] = useState('Check'),
+  const [page,go]=usePage()
+  const show=t=>go(t==='Check'?'Editor':t)
+  const
     [github, toggle] = useState(false),
     [filter, search] = useState('');
   const [check, report] = useState(null),
-    [task, setTask] = useState(''),
+
     [plain, mode] = useState(false);
   const [events, record] = useState([]),
     [password, secret] = useState(''),
@@ -222,6 +226,7 @@ export default function Workspace() {
   function add(list) {
     const next = addFiles(live.current, list);
     update(next);
+    go("Editor");
     report(null);
     search('');
     remember(null);
@@ -277,27 +282,25 @@ export default function Workspace() {
         say('Workspace restored.');
       })();
   }
+  useEffect(()=>{if(page!=='Settings')secret('')},[page])
   const done = state.tasks.filter((t) => t.done).length;
   const preview = /\.html$/i.test(file.fileName);
   return (
     <div
       className="app"
       onKeyDown={(e) => {
-        if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+        if (page==='Editor' && (e.ctrlKey || e.metaKey) && e.key === 'Enter') {
           e.preventDefault();
           analyze();
         }
       }}
     >
-      <header>
+      <header className="topbar">
         <div className="brand">
           <span className="logo">C</span>Catalyst <small>IDE</small>
         </div>
+        <Navigation page={page}/>
         <span className="status">{status}</span>
-        <nav>
-          <a href="https://github.com/HasnainChavhan/catalyst-ide">Source</a>
-          <button onClick={() => show('Backup')}>Workspace</button>
-        </nav>
       </header>
       {(notice || busy || !initial.save) && (
         <div className="notice" role="status">
@@ -308,7 +311,10 @@ export default function Workspace() {
           {notice && <button onClick={() => say('')}>Dismiss</button>}
         </div>
       )}
-      <main>
+      {page==='Overview'&&<Overview state={state} go={go} choose={()=>folder.current.click()} github={()=>{toggle(true);go('Editor')}} open={name=>{switchFile(name);go('Editor')}}/>}
+      {page==='Tasks'&&<Board state={state} update={update} log={log}/>}
+      {page==='Activity'&&<Activity events={events} clear={()=>record([])} download={download}/>}
+      <main hidden={page!=='Editor'}>
         <aside className="explorer">
           <div className="title">
             <h2>Explorer</h2>
@@ -490,15 +496,6 @@ export default function Workspace() {
           </div>
         </section>
         <aside className="inspector">
-          <div className="tabs">
-            {['Check', 'Review', 'Tasks', 'Backup'].map((t) => (
-              <button key={t} aria-pressed={tab === t} onClick={() => show(t)}>
-                {t}
-              </button>
-            ))}
-          </div>
-          {tab === 'Check' && (
-            <>
               <h2>Source analysis</h2>
               {check ? (
                 <>
@@ -555,9 +552,16 @@ export default function Workspace() {
               ) : (
                 <p>File imports, checks and accepted edits appear here.</p>
               )}
-            </>
-          )}
-          <section hidden={tab !== 'Review'}>
+        </aside>
+      </main>
+      <div className="sheet" hidden={page!=='Review'}>
+         <Heading label="Review changes"><button onClick={()=>go('Editor')}>Back to editor</button></Heading>
+         <div className="review-layout">
+         <article className="surface">
+         <div className="title"><h2>Original file</h2><select aria-label="Review file" value={state.active} onChange={e=>switchFile(e.target.value)}>{state.files.map(f=><option key={f.fileName}>{f.fileName}</option>)}</select></div>
+         <pre className="original">{file.code||'Add source in the editor, or propose a new file here.'}</pre>
+         </article>
+         <section className="surface proposals">
             <Review
               key={generation + ':' + state.active}
               state={state}
@@ -572,75 +576,11 @@ export default function Workspace() {
               }}
             />
           </section>
-          {tab === 'Tasks' && (
-            <>
-              <h2>
-                Tasks · {done}/{state.tasks.length}
-              </h2>
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  if (!task.trim() || state.tasks.length >= 80) return;
-                  update({
-                    ...state,
-                    tasks: [
-                      ...state.tasks,
-                      {
-                        id: crypto.randomUUID(),
-                        title: task.trim(),
-                        done: false,
-                      },
-                    ],
-                  });
-                  log('Created a task');
-                  setTask('');
-                }}
-              >
-                <input
-                  aria-label="Task title"
-                  placeholder="Add a development task"
-                  value={task}
-                  maxLength={160}
-                  onChange={(e) => setTask(e.target.value)}
-                />
-                <button disabled={!task.trim() || state.tasks.length >= 80}>
-                  Add
-                </button>
-              </form>
-              {state.tasks.map((t) => (
-                <div className="task" key={t.id}>
-                  <label>
-                    <input
-                      type="checkbox"
-                      checked={t.done}
-                      onChange={() => {
-                        update({
-                          ...state,
-                          tasks: state.tasks.map((x) =>
-                            x === t ? { ...x, done: !t.done } : x,
-                          ),
-                        });
-                        log(t.done ? 'Reopened task' : 'Completed task');
-                      }}
-                    />
-                    {t.title}
-                  </label>
-                  <button
-                    onClick={() =>
-                      update({
-                        ...state,
-                        tasks: state.tasks.filter((x) => x !== t),
-                      })
-                    }
-                  >
-                    Delete
-                  </button>
-                </div>
-              ))}
-            </>
-          )}
-          {tab === 'Backup' && (
-            <>
+        </div>
+      </div>
+      {page==='Settings'&&<div className="sheet">
+       <Heading label="Workspace settings"/>
+       <div className="review-layout"><article className="surface settings">
               <h2>Workspace backup</h2>
               <p>
                 Autosave stores unencrypted text in this browser. Disable it to
@@ -715,10 +655,13 @@ export default function Workspace() {
                 accept=".json,.catalyst"
                 onChange={restore}
               />
-            </>
-          )}
-        </aside>
-      </main>
+       </article>
+       <article className="surface"><h2>Editor preference</h2>
+       <label><input type="checkbox" checked={plain} onChange={e=>mode(e.target.checked)}/> Use plain editor this session</label>
+       <h2>Storage and privacy</h2><p>GitHub reads are public and anonymous. Your edits stay in this browser. Local model availability depends on your device. Exported prompts include file contents.</p>
+       <h2>Project limits</h2><p>60 files · 100,000 characters per file · 800,000 characters total. Use UTF-8 source files.</p>
+       <a href="https://github.com/HasnainChavhan/catalyst-ide#readme">Read the documentation</a></article></div>
+      </div>}
       <footer>
         Local workspace · 100,000 characters per file · 800,000 per project{' '}
         <a href="https://hasnainchavhan.github.io/">Mo Hasnen Chavhan</a>
