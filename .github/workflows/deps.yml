@@ -16,7 +16,8 @@ jobs:
         with:
           node-version: '22'
       - run: npm pkg set "overrides.dompurify=$(npm view dompurify version)"
-      - run: npm install --ignore-scripts --save-exact monaco-editor@latest diff@latest && npm audit --audit-level=high
+      - run: npm install --ignore-scripts --save-exact monaco-editor@0.55.1 diff@latest && npm audit --audit-level=high
+      - run: ls node_modules/monaco-editor/esm/vs/editor/ && ls node_modules/monaco-editor/esm/vs/language/json/
       - if: always()
         uses: actions/upload-artifact@v4
         with:
