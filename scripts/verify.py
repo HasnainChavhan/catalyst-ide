@@ -1,8 +1,80 @@
-from playwright.sync_api import sync_playwright
-with sync_playwright() as pw:
+"""Exercise the production bundle in a clean browser profile."""
+from playwright.sync_api import sync_playwright,expect
+import os, tempfile, pathlib
+
+with sync_playwright() as pw, tempfile.TemporaryDirectory() as tmp:
     browser=pw.chromium.launch(channel='chrome')
-    page=browser.new_page()
-    page.on('pageerror',lambda e:print(str(e)))
-    page.goto('http://127.0.0.1:8051')
-    page.locator('.monaco-editor').first.wait_for(timeout=8000)
-    browser.close()
+    p=browser.new_page(viewport={'width':1440,'height':900})
+    p.set_default_timeout(10000)
+    errors=[]
+    p.on('pageerror',lambda e:errors.append(str(e)))
+    p.on('console',lambda m: print(m.text[:150]) if m.type=='error' else None)
+    p.on('dialog',lambda d:d.accept())
+    def click(name):
+        p.get_by_role('button',name=name,exact=True).click()
+    def save(name,dest):
+        with p.expect_download() as result:
+            click(name)
+        result.value.save_as(dest)
+    def text(s):
+        expect(p.get_by_text(s,exact=True).first).to_be_visible()
+    def upload(name,body):
+        p.locator('input[type=file]').first.set_input_files(dict(name=name,mimeType='text/plain',buffer=body.encode()))
+        text(name)
+    try:
+        p.goto(os.environ.get('SITE','http://127.0.0.1:8051'),timeout=75000)
+        p.locator('.monaco-editor').first.wait_for(timeout=18000)
+        p.locator('.monaco-editor .view-lines').first.click(position={'x':10,'y':10})
+        p.keyboard.type('const a = 1;')
+        click('Analyze source')
+        text('Syntax valid. No code was executed.')
+        upload('price.ts','export const price: number = 20;')
+        upload('bill.ts',"import {price} from './price';\nexport const total = price * 3;")
+        click('Analyze source')
+        text('Syntax valid. No code was executed.')
+        p.screenshot(path='desktop.png')
+        click('Review')
+        p.get_by_label('Change request',exact=True).fill('Change price multiplier to 4')
+        expect(p.locator('.inspector')).to_contain_text('price.ts')
+        save('Export prompt',tmp+'/ctx.txt')
+        assert 'price: number' in pathlib.Path(tmp+'/ctx.txt').read_text()
+        proposed=p.get_by_label('Proposed replacement')
+        proposed.fill('const broken = ;')
+        expect(p.get_by_role('button',name='Apply changes')).to_be_disabled()
+        proposed.fill("import {price} from './price';\nexport const total = price * 4;")
+        click('Apply changes')
+        save('Export file',tmp+'/out.ts')
+        assert 'price * 4' in pathlib.Path(tmp+'/out.ts').read_text()
+        click('Tasks')
+        p.get_by_label('Task title').fill('Review totals')
+        click('Add')
+        click('Backup')
+        p.get_by_label('Backup passphrase').fill('test-only-phrase')
+        save('Export encrypted',tmp+'/backup.catalyst')
+        assert b'Review totals' not in pathlib.Path(tmp+'/backup.catalyst').read_bytes()
+        p.reload()
+        click('Tasks')
+        text('Review totals')
+        click('Backup')
+        p.get_by_label('Backup passphrase').fill('test-only-phrase')
+        p.locator('input[type=file]').last.set_input_files(tmp+'/backup.catalyst')
+        text('Session only')
+        click('Check')
+        upload('preview.html','<b>Rendered</b><script>document.body.innerHTML="BAD"</script>')
+        expect(p.frame_locator('iframe').locator('body')).to_have_text('Rendered')
+        click('Open GitHub')
+        p.get_by_label('Public repository').fill('HasnainChavhan/catalyst-ide')
+        click('Load tree')
+        p.get_by_label('Filter repository').fill('src/main.jsx')
+        p.locator('.picker input').first.check()
+        click('Import selected (1)')
+        text('src/main.jsx')
+        click('Close GitHub')
+        p.set_viewport_size({'width':390,'height':845})
+        p.screenshot(path='mobile.png',full_page=True)
+        assert p.evaluate('document.documentElement.scrollWidth <= innerWidth')
+        assert not errors,errors
+    finally:
+        print(errors)
+        p.screenshot(path='preview.png')
+        browser.close()
