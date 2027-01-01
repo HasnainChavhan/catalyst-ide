@@ -9,7 +9,7 @@ export default function Review({state,file,apply,download}){
  const [support,setSupport]=useState('checking')
  const abort=useRef(null)
  useEffect(()=>{availability().then(setSupport);return ()=>abort.current?.abort()},[])
- const files=context(state,goal)
+ const files=React.useMemo(()=>context(state,goal),[state.files,state.active,goal])
  const changed=base&&state.files!==base.files
  const proposal=candidate&&base&&!changed
  const analysis=proposal?analyzeSource(candidate,file.language):null

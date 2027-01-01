@@ -1,4 +1,4 @@
-name: Format workbench source
+name: Format release source
 on:
   push:
     branches: [feat/repository-workbench]

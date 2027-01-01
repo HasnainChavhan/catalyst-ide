@@ -30,6 +30,7 @@ function Repository({add,guard}){
 
 export default function Workspace(){
  const [initial]=useState(openProject)
+ const [generation,bump]=useState(0)
  const [state,set]=useState(initial.state),[save,setSave]=useState(initial.save)
  const [status,statusText]=useState('Ready'),[notice,say]=useState(''),[busy,pending]=useState(false)
  const [tab,show]=useState('Check'),[github,toggle]=useState(false),[filter,search]=useState('')
@@ -71,7 +72,7 @@ export default function Workspace(){
  function edit(code){if(code===live.current.files.find(f=>f.fileName===live.current.active).code)return true;remember(null);return change({code})}
  function add(list){
   const next=addFiles(live.current,list)
-  update(next);report(null);search('');remember(null);log('Opened '+list.length+' file(s)');say('Added '+list.length+' file(s).')
+  update(next);report(null);search('');remember(null);log('Opened '+(list.length===1?list[0].fileName:list.length+' files'));say('')
  }
  function switchFile(active){report(null);remember(null);update({...state,active})}
  function analyze(){
@@ -89,7 +90,7 @@ export default function Workspace(){
    const restored=project(encrypted?await unlock(await item.arrayBuffer(),password):await item.text())
    if(!confirm('Replace the current project and tasks?'+(encrypted?' Autosave will be off for this session.':'')))return
    if(encrypted)setSave(false)
-   update(restored);secret('');remember(null);report(null);search('');record([]);say('Workspace restored.')
+   bump(n=>n+1);update(restored);secret('');remember(null);report(null);search('');record([]);say('Workspace restored.')
   })()
  }
  const done=state.tasks.filter(t=>t.done).length
@@ -110,7 +111,7 @@ export default function Workspace(){
  <button className="wide" aria-expanded={github} onClick={()=>toggle(!github)}>{github?'Close GitHub':'Open GitHub'}</button>
  {github&&<Repository add={add} guard={guard}/>}
  <input type="search" aria-label="Find files" placeholder="Find files" value={filter} onChange={e=>search(e.target.value)}/>
- <div className="tree">{state.files.filter(f=>f.fileName.toLowerCase().includes(filter.toLowerCase())).map(f=><button title={f.fileName} key={f.fileName} aria-pressed={f===file} onClick={()=>switchFile(f.fileName)}><b>{f.fileName.split('.').at(-1).slice(0,3).toUpperCase()}</b>{f.fileName}</button>)}</div>
+ <div className="tree">{state.files.filter(f=>f.fileName.toLowerCase().includes(filter.toLowerCase())).map(f=><button title={f.fileName} key={f.fileName} aria-pressed={f===file} onClick={()=>{if(f!==file)switchFile(f.fileName)}}><b>{f.fileName.split('.').at(-1).slice(0,3).toUpperCase()}</b>{f.fileName}</button>)}</div>
  <small>{state.files.length} / 60 files · {done} / {state.tasks.length} tasks</small>
  <p>Local edits only. GitHub imports are read-only snapshots. Avoid secrets and shared devices.</p>
  </aside>
@@ -126,7 +127,7 @@ export default function Workspace(){
  <button onClick={()=>mode(!plain)}>{plain?'Monaco':'Plain editor'}</button>
  <button onClick={()=>download(file.code,file.fileName.split('/').pop())}>Export file</button>
  </div>
- {plain?<textarea className="plain" aria-label="Source code" value={file.code} onChange={e=>edit(e.target.value)}/>:<Monaco file={file} edit={edit} diagnostic={check}/>}
+ {plain?<textarea className="plain" aria-label="Source code" value={file.code} onChange={e=>edit(e.target.value)}/>:<Monaco key={generation} file={file} edit={edit} diagnostic={check}/>}
  <div className="toolbar"><small>{file.code.split('\n').length} lines · {file.code.length} chars</small>
  {undo&&<button onClick={()=>{change({code:undo.code});remember(null)}}>Undo proposal</button>}
  <button className="primary" onClick={analyze}>Analyze source</button></div>
@@ -139,9 +140,9 @@ export default function Workspace(){
  <div className="stats">{['lines','characters','functions','imports'].map(k=><div key={k}><small>{k}</small><strong>{check[k]}</strong></div>)}</div></>:<><p>Open a source file or start typing. Check JavaScript, TypeScript or JSON without running it.</p><button onClick={analyze}>Check syntax</button> <small>Ctrl / ⌘ + Enter</small></>}
  {preview&&<><h2>HTML preview</h2><small>Scripts and external assets disabled</small>
  <iframe title="Static preview" sandbox="" referrerPolicy="no-referrer" srcDoc={previewHTML(file.code)}/></>}
- <h2>Session activity</h2>{events.length?events.map((e,i)=><p className="event" key={i}><small>{e.time}</small>{e.text}</p>):<p>File imports, checks and accepted edits appear here.</p>}
+ <h2>Review a change</h2><p>Inspect related files, prepare a request and compare edits before applying them.</p><button onClick={()=>show('Review')}>Open review</button><h2>Session activity</h2>{events.length?events.map((e,i)=><p className="event" key={i}><small>{e.time}</small>{e.text}</p>):<p>File imports, checks and accepted edits appear here.</p>}
  </>}
- <section hidden={tab!=='Review'}><Review key={state.active} state={state} file={file} download={download} apply={code=>{if(!change({code}))return false;remember(file);log('Applied edit to '+file.fileName);say('Proposal applied locally.');return true}}/></section>
+ <section hidden={tab!=='Review'}><Review key={generation+':'+state.active} state={state} file={file} download={download} apply={code=>{if(!change({code}))return false;remember(file);log('Applied edit to '+file.fileName);say('Proposal applied locally.');return true}}/></section>
  {tab==='Tasks'&&<>
  <h2>Tasks · {done}/{state.tasks.length}</h2>
  <form onSubmit={e=>{e.preventDefault();if(!task.trim()||state.tasks.length>=80)return;update({...state,tasks:[...state.tasks,{id:crypto.randomUUID(),title:task.trim(),done:false}]});log('Created a task');setTask('')}}>
@@ -151,7 +152,7 @@ export default function Workspace(){
  {tab==='Backup'&&<>
  <h2>Workspace backup</h2>
  <p>Autosave stores unencrypted text in this browser. Disable it to remove local copies. Export first.</p>
- <label><input type="checkbox" checked={save} onChange={e=>{if(!e.target.checked){if(!confirm('Remove saved local copies? The open project remains in memory.'))return;localStorage.removeItem(KEY);localStorage.removeItem('catalyst-workspace-v1')}setSave(e.target.checked)}}/>Local autosave</label>
+ <label><input type="checkbox" checked={save} onChange={e=>{if(e.target.checked&&!confirm('Save this workspace as plain text in this browser, replacing previous autosaves?'))return;if(!e.target.checked){if(!confirm('Remove saved local copies? The open project remains in memory.'))return;localStorage.removeItem(KEY);localStorage.removeItem('catalyst-workspace-v1')}setSave(e.target.checked)}}/>Local autosave</label>
  <p>For a protected backup, enter the same passphrase when exporting and restoring. Lost passphrases cannot be recovered.</p>
  <input type="password" autoComplete="off" aria-label="Backup passphrase" placeholder="Passphrase · 12+ characters" value={password} onChange={e=>secret(e.target.value)}/>
  <button className="wide primary" onClick={guard(async()=>{download(await protect(JSON.stringify(state),password),'workspace.catalyst');secret('')})}>Export encrypted</button>
