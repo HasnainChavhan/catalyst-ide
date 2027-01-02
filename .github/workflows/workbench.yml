@@ -1,7 +1,7 @@
 name: Workbench verification
 on:
   push:
-    branches: [feat/repository-workbench, main]
+    branches: [feat/offline-editor, main]
   workflow_dispatch:
 permissions:
   contents: read
@@ -34,7 +34,7 @@ jobs:
           SITE: https://catalyst-ide.onrender.com/
         run: |
           for i in {1..36}; do
-            if curl --max-time 12 -fsS "$SITE" | grep -q 'content="workbench-2"'; then
+            if curl --max-time 12 -fsS "$SITE" | grep -q 'content="offline-editor-3"'; then
               python scripts/verify.py
               exit 0
             fi

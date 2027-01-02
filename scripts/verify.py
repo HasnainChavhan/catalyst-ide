@@ -95,6 +95,15 @@ with sync_playwright() as pw, tempfile.TemporaryDirectory() as tmp:
             assert p.evaluate('document.documentElement.scrollWidth <= innerWidth'), label
         p.go_back()
         expect(p).to_have_title('Settings · Catalyst IDE')
+        expect(p.locator('#offline-status')).to_have_text('Offline editor ready',timeout=35000)
+        p.context.set_offline(True)
+        p.reload()
+        visit('Editor')
+        p.locator('.monaco-editor').first.wait_for()
+        click('Analyze source')
+        expect(p.locator('.inspector')).to_contain_text('Syntax valid')
+        p.context.set_offline(False)
+        print('Offline Monaco reload and analysis verified')
         assert not errors,errors
     finally:
         print(errors)

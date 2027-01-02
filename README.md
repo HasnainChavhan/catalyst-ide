@@ -51,3 +51,7 @@ Serve the production bundle with `python -m http.server 8051 --bind 127.0.0.1 -d
 ## Deployment
 
 Render serves `dist` after building the main branch. No Firebase project, account authentication or cloud sync is required. A release can be rolled back from Render's deployment history. Back up projects first because older builds only understand the single-file format. Historical prototype components are outside the runtime entry point. The production entry is `src/main.jsx` → `src/Workspace.jsx`.
+
+## Install and work offline
+
+The production site includes a web app manifest and caches the published editor assets after a complete online visit. Wait for **Offline editor ready** before disconnecting. Use your browser's Install option or Add to Home Screen if supported. GitHub API responses and user files are excluded from the service worker cache. Browser autosave and exported backups are separate. Installation does not create a cloud account or sync files between devices.

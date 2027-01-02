@@ -1,0 +1,26 @@
+const nameOfCache = 'catalyst-editor-RELEASE_ID'
+const resources = RELEASE_FILES
+self.addEventListener('install', event => {
+  event.waitUntil(caches.open(nameOfCache).then(cache => cache.addAll(resources)))
+})
+self.addEventListener('activate', event => {
+  event.waitUntil((async()=>{
+    for(const name of await caches.keys()){
+      if(name.startsWith('catalyst-editor-') && name!==nameOfCache) await caches.delete(name)
+    }
+    await self.clients.claim()
+  })())
+})
+self.addEventListener('fetch', event => {
+  const {request}=event
+  const url=new URL(request.url)
+  if(request.method!=='GET'||url.origin!==location.origin||url.search||!resources.includes(url.pathname))return
+  event.respondWith((async()=>{
+    const cached=await caches.match(url.pathname,{cacheName:nameOfCache})
+    if(cached && url.pathname.startsWith('/assets/')) return cached
+    try {
+      const result=await fetch(request)
+      return result.ok?result:cached||result
+    } catch {return cached||Response.error()}
+  })())
+})

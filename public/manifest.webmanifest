@@ -1,0 +1,33 @@
+{
+  "name": "Catalyst IDE",
+  "short_name": "Catalyst IDE",
+  "start_url": "/",
+  "id": "/",
+  "scope": "/",
+  "description": "A browser-based editor with local projects, syntax diagnostics and change review.",
+  "display": "standalone",
+  "background_color": "#0b1017",
+  "theme_color": "#101722",
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Editor",
+      "url": "/#/editor"
+    },
+    {
+      "name": "Task board",
+      "url": "/#/tasks"
+    }
+  ]
+}

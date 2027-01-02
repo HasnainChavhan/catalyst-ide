@@ -658,13 +658,16 @@ export default function Workspace() {
        </article>
        <article className="surface"><h2>Editor preference</h2>
        <label><input type="checkbox" checked={plain} onChange={e=>mode(e.target.checked)}/> Use plain editor this session</label>
+       <h2>Install Catalyst IDE</h2>
+       <p>Choose Install in your browser menu, or Share and Add to Home Screen on iOS. After the first full download, the editor, tasks and syntax checks work offline. Public GitHub imports require internet access.</p>
        <h2>Storage and privacy</h2><p>GitHub reads are public and anonymous. Your edits stay in this browser. Local model availability depends on your device. Exported prompts include file contents.</p>
        <h2>Project limits</h2><p>60 files · 100,000 characters per file · 800,000 characters total. Use UTF-8 source files.</p>
        <a href="https://github.com/HasnainChavhan/catalyst-ide#readme">Read the documentation</a></article></div>
       </div>}
       <footer>
         Local workspace · 100,000 characters per file · 800,000 per project{' '}
-        <a href="https://hasnainchavhan.github.io/">Mo Hasnen Chavhan</a>
+        <span id="offline-status" role="status">Local editor</span>
+        <a href="https://hasnainchavhan.github.io/tools/">More apps</a>
       </footer>
     </div>
   );
